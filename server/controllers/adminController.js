@@ -9,10 +9,8 @@ const Wallet = require('../Model/Wallet');
 const IRSRefund = require('../Model/IrsRefund');   
 const Card = require('../Model/card');
 const Verification= require('../Model/Verification');
-const nodemailer = require('nodemailer');
 const cloudinary = require('cloudinary').v2;
-const { Resend } = require('resend');
-const resend = new Resend(process.env.RESEND_API_KEY);
+const { sendMail } = require('../utils/email');
 
 // Configure Cloudinary
 cloudinary.config({
@@ -304,14 +302,13 @@ module.exports.suspendUser = async (req, res) => {
     user.isSuspended = !user.isSuspended;
     await user.save();
 
-    // Send email via Resend (unchanged)
+    // Send email via Zoho
     const status = user.isSuspended ? 'suspended' : 'reactivated';
 
-    await resend.emails.send({
-      from: 'support@swiftscapitals.com',
-      to: user.email,
-      subject: `Account ${status.charAt(0).toUpperCase() + status.slice(1)}`,
-      html: `
+    await sendMail(
+      user.email,
+      `Account ${status.charAt(0).toUpperCase() + status.slice(1)}`,
+      `
         <div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
           <h2>Account ${status}</h2>
           <p>Hello ${user.firstname || 'User'},</p>
@@ -328,7 +325,7 @@ module.exports.suspendUser = async (req, res) => {
           </p>
         </div>
       `
-    });
+    );
 
     return res.status(200).json({
       success: true,

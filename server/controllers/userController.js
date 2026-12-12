@@ -10,8 +10,7 @@ const Verification = require('../Model/Verification');
 const IRSRefund = require('../Model/IrsRefund');
 const crypto = require("crypto")
 const jwt = require('jsonwebtoken');
-const { Resend } = require('resend');
-const resend = new Resend(process.env.RESEND_API_KEY);
+const { sendMail } = require('../utils/email');
 const fsPromises = require('fs').promises;
 const cloudinary = require('cloudinary').v2;
 const { validationResult } = require('express-validator');
@@ -34,16 +33,12 @@ const generateVerificationUrl = (verificationToken) => {
 //   return `${baseUrl}/verify-email?user=${verificationToken}&ver_code=${verificationToken}`;
 // };
 
-// Send verification email using Resend
+// Send verification email using Zoho
 const sendVerificationEmail = async (email, firstname,lastname, verificationToken) => {
   const verificationUrl = generateVerificationUrl(verificationToken);
 
   try {
-    const { data, error } = await resend.emails.send({
-      from: 'Support < support@swiftscapitals.com>',
-      to: [email],
-      subject: 'Verify Your Email - Swift Capital',
-      html: `
+    await sendMail(email, 'Verify Your Email - Swift Capital', `
         <div style="background-color: #1C2526; padding: 20px; font-family: Arial, sans-serif; color: #F5F6F5; text-align: center; max-width: 600px; margin: 0 auto;">
           <!-- Header -->
           <div style="background-color: #2E3A3B; padding: 15px; border-bottom: 2px solid #F5F6F5;">
@@ -73,15 +68,11 @@ const sendVerificationEmail = async (email, firstname,lastname, verificationToke
             </div>
           </div>
         </div>
-      `,
-    });
+      `);
 
-    if (error) {
-      console.error('Resend error:', error);
-      throw new Error(error.message || 'Failed to send verification email');
-    }
+    
 
-    console.log('Verification email sent successfully:', data.id);
+    console.log('Verification email queued via Zoho');
   } catch (error) {
     console.error('Error sending verification email:', error);
     throw error;
@@ -93,11 +84,7 @@ const sendVerificationEmail = async (email, firstname,lastname, verificationToke
 // ──────────────────────────────────────────────────────────────
 const sendPasswordResetEmail = async (email, firstname, resetUrl) => {
   try {
-    const { data, error } = await resend.emails.send({
-      from: 'Support <support@swiftscapitals.com>',
-      to: [email],
-      subject: 'Reset Your Password - Swift Capital',
-      html: `
+    await sendMail(email, 'Reset Your Password - Swift Capital', `
         <div style="background-color: #1C2526; padding: 20px; font-family: Arial, sans-serif; color: #F5F6F5; max-width: 600px; margin: 0 auto;">
           <!-- Header -->
           <div style="background-color: #2E3A3B; padding: 15px; text-align: center; border-bottom: 2px solid #F5F6F5;">
@@ -130,31 +117,23 @@ const sendPasswordResetEmail = async (email, firstname, resetUrl) => {
             </p>
           </div>
         </div>
-      `,
-    });
+      `);
 
-    if (error) {
-      console.error('Resend password reset error:', error);
-      throw new Error('Failed to send password reset email');
-    }
+    
 
-    console.log('Password reset email sent:', data.id);
+    console.log('Password reset email queued via Zoho');
   } catch (err) {
     console.error('Error sending password reset email:', err);
     throw err;
   }
 };
 
-// Send welcome email using Resend
+// Send welcome email using Zoho
 const sendWelcomeEmail = async (email, firstname,lastname, username, password, createdAt) => {
   const signInUrl = process.env.BASE_URL;
 
   try {
-    const { data, error } = await resend.emails.send({
-      from: 'Support <support@swiftscapitals.com>',
-      to: [email],
-      subject: 'Welcome to  Swift Capital',
-      html: `
+    await sendMail(email, 'Welcome to  Swift Capital', `
         <div style="background-color: #1C2526; padding: 20px; font-family: Arial, sans-serif; color: #F5F6F5; text-align: center; max-width: 600px; margin: 0 auto;">
           <!-- Header -->
           <div style="background-color: #2E3A3B; padding: 15px; border-bottom: 2px solid #F5F6F5;">
@@ -189,11 +168,10 @@ const sendWelcomeEmail = async (email, firstname,lastname, username, password, c
             </div>
           </div>
         </div>
-      `,
-    });
+      `);
 
-    if (error) throw error;
-    console.log('Welcome email sent successfully:', data.id);
+    
+    console.log('Welcome email queued via Zoho');
   } catch (error) {
     console.error('Error sending welcome email:', error);
     // Don't throw — verification already succeeded
@@ -1102,7 +1080,7 @@ const generateOTP = () => {
     return crypto.randomInt(100000, 999999).toString();
 };
 
-// OTP sending function using Resend
+// OTP sending function using Zoho
 const sendOTP = async (user) => {
     const otp = generateOTP(); // assuming you have this function defined
     const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -1112,11 +1090,10 @@ const sendOTP = async (user) => {
     await user.save();
 
     try {
-        const { data, error } = await resend.emails.send({
-            from: 'Capital Swift Bank < support@swiftscapitals.com>', // Use your verified sender
-            to: [user.email],
-            subject: 'Transfer Verification OTP',
-            html: `
+        await sendMail(
+            user.email,
+            'Transfer Verification OTP',
+            `
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px; background-color: #f9f9f9;">
                     <div style="text-align: center; padding: 10px 0;">
                         <h2 style="color: #1a1a1a;">Capital Swift Bank</h2>
@@ -1142,19 +1119,14 @@ const sendOTP = async (user) => {
                         <a href="mailto: support@swifts-capitals.com" style="color: #0d6efd; text-decoration: none;"> support@swifts-capitals.com</a>
                     </div>
                 </div>
-            `,
-        });
+            `
+        );
 
-        if (error) {
-            console.error('Resend OTP email error:', error);
-            return false;
-        }
-
-        console.log('OTP email sent successfully via Resend:', data.id);
+        console.log('OTP email queued via Zoho');
         return true;
 
     } catch (error) {
-        console.error('Error sending OTP via Resend:', error);
+        console.error('Error sending OTP via Zoho:', error);
         return false;
     }
 };
@@ -3047,7 +3019,7 @@ module.exports.resendTransferOTP = async (req, res) => {
       message: 'A new OTP has been sent to your email.'
     });
   } catch (err) {
-    console.error('Resend OTP error:', err);
+    console.error('Zoho OTP error:', err);
     return res.status(500).json({
       success: false,
       message: 'Failed to resend OTP'
@@ -3259,12 +3231,11 @@ module.exports.supportPage_post = async (req, res) => {
             };
         }
 
-        // Send email using Resend
-        const emailResult = await resend.emails.send({
-            from: `${user.firstname} ${user.lastname} <  support@swiftscapitals.com>`, // from user email
-            to: '  support@swiftscapitals.com',
-            subject: `Support Ticket: ${subject} (Priority: ${priority})`,
-            html: `
+        // Send email using Zoho (attachments not supported on this transport path; ticket still saved with image path)
+        await sendMail(
+            'support@swiftscapitals.com',
+            `Support Ticket: ${subject} (Priority: ${priority})`,
+            `
                 <h2>New Support Ticket</h2>
                 <p><strong>From:</strong> ${user.firstname} ${user.lastname} (${user.email})</p>
                 <p><strong>Priority:</strong> ${priority}</p>
@@ -3272,14 +3243,8 @@ module.exports.supportPage_post = async (req, res) => {
                 <pre style="background:#f5f5f5;padding:15px;border-radius:6px;">${message}</pre>
                 <p><strong>User ID:</strong> ${user._id}</p>
                 <p><strong>Account:</strong> ${user.account_no || 'N/A'}</p>
-            `,
-            ...(attachment ? { attachments: [attachment] } : {})
-        });
-
-        if (emailResult.error) {
-            console.error('Resend error:', emailResult.error);
-            return res.status(500).json({ success: false, message: 'Failed to send email' });
-        }
+            `
+        );
 
         // Save ticket in DB
         const newTicket = new Ticket({
